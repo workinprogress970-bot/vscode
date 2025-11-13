@@ -18,7 +18,7 @@ import { IWorkbenchLayoutService } from '../../../../services/layout/browser/lay
 import { IViewsService } from '../../../../services/views/common/viewsService.js';
 import { IChatWidgetService, showChatView } from '../../../chat/browser/chat.js';
 import { ChatContextKeys } from '../../../chat/common/chatContextKeys.js';
-import { ILanguageModelToolsService, ToolDataSource, VSCodeToolReference } from '../../../chat/common/languageModelToolsService.js';
+import { ILanguageModelToolsService, ToolDataSource } from '../../../chat/common/languageModelToolsService.js';
 import { registerActiveInstanceAction, sharedWhenClause } from '../../../terminal/browser/terminalActions.js';
 import { TerminalContextMenuGroup } from '../../../terminal/browser/terminalMenus.js';
 import { TerminalContextKeys } from '../../../terminal/common/terminalContextKey.js';
@@ -69,16 +69,20 @@ class ChatAgentToolsContribution extends Disposable implements IWorkbenchContrib
 		const getTerminalOutputTool = instantiationService.createInstance(GetTerminalOutputTool);
 		this._register(toolsService.registerTool(GetTerminalOutputToolData, getTerminalOutputTool));
 
-		const runCommandsToolSet = this._register(toolsService.createToolSet(ToolDataSource.Internal, 'runCommands', VSCodeToolReference.runCommands, {
-			icon: ThemeIcon.fromId(Codicon.terminal.id),
-			description: localize('toolset.runCommands', 'Runs commands in the terminal')
-		}));
-		runCommandsToolSet.addTool(GetTerminalOutputToolData);
+		// Get or create the shell toolset
+		let shellToolSet = toolsService.getToolSetByName('shell');
+		if (!shellToolSet) {
+			shellToolSet = this._register(toolsService.createToolSet(ToolDataSource.Internal, 'shell', 'shell', {
+				icon: ThemeIcon.fromId(Codicon.terminal.id),
+				description: localize('toolset.shell', 'Runs commands in the terminal')
+			}));
+		}
+		shellToolSet.addTool(GetTerminalOutputToolData);
 
 		instantiationService.invokeFunction(createRunInTerminalToolData).then(runInTerminalToolData => {
 			const runInTerminalTool = instantiationService.createInstance(RunInTerminalTool);
 			this._register(toolsService.registerTool(runInTerminalToolData, runInTerminalTool));
-			runCommandsToolSet.addTool(runInTerminalToolData);
+			shellToolSet!.addTool(runInTerminalToolData);
 		});
 
 		const getTerminalSelectionTool = instantiationService.createInstance(GetTerminalSelectionTool);
@@ -87,8 +91,8 @@ class ChatAgentToolsContribution extends Disposable implements IWorkbenchContrib
 		const getTerminalLastCommandTool = instantiationService.createInstance(GetTerminalLastCommandTool);
 		this._register(toolsService.registerTool(GetTerminalLastCommandToolData, getTerminalLastCommandTool));
 
-		runCommandsToolSet.addTool(GetTerminalSelectionToolData);
-		runCommandsToolSet.addTool(GetTerminalLastCommandToolData);
+		shellToolSet.addTool(GetTerminalSelectionToolData);
+		shellToolSet.addTool(GetTerminalLastCommandToolData);
 
 		// #endregion
 
@@ -103,12 +107,16 @@ class ChatAgentToolsContribution extends Disposable implements IWorkbenchContrib
 		const createAndRunTaskTool = instantiationService.createInstance(CreateAndRunTaskTool);
 		this._register(toolsService.registerTool(CreateAndRunTaskToolData, createAndRunTaskTool));
 
-		const runTasksToolSet = this._register(toolsService.createToolSet(ToolDataSource.Internal, 'runTasks', 'runTasks', {
-			description: localize('toolset.runTasks', 'Runs tasks and gets their output for your workspace'),
-		}));
-		runTasksToolSet.addTool(RunTaskToolData);
-		runTasksToolSet.addTool(GetTaskOutputToolData);
-		runTasksToolSet.addTool(CreateAndRunTaskToolData);
+		// Get or create the vscode toolset - it may be defined externally by the default chat extension
+		let vscodeToolSet = toolsService.getToolSetByName('vscode');
+		if (!vscodeToolSet) {
+			vscodeToolSet = this._register(toolsService.createToolSet(ToolDataSource.Internal, 'vscode', 'vscode', {
+				description: localize('toolset.vscode', 'Tools for working with VS Code workspace features'),
+			}));
+		}
+		vscodeToolSet.addTool(RunTaskToolData);
+		vscodeToolSet.addTool(GetTaskOutputToolData);
+		vscodeToolSet.addTool(CreateAndRunTaskToolData);
 
 		// #endregion
 	}
